@@ -99,6 +99,31 @@ var tests = new List<(string Name, Action Test)>
         var profile = SetupProfile.DefaultSelection(System.Runtime.InteropServices.Architecture.X64);
         foreach (var key in new[] { "hyperv", "sandbox", "nfs", "netfx3" }) Assert(profile.Features.Contains(key), key);
     }),
+    ("BitLocker targets the running Windows installation", () =>
+    {
+        Assert(BitLockerGate.ResolveWindowsDrive(@"d:\Windows\System32") == "D:", "Hardcoded drive");
+        Assert(BitLockerGate.WindowsDrive == Path.GetPathRoot(Environment.SystemDirectory)![..2].ToUpperInvariant(), "Wrong system drive");
+        try { BitLockerGate.ResolveWindowsDrive("relative"); }
+        catch (InvalidOperationException) { return; }
+        throw new Exception("Accepted an ambiguous Windows path");
+    }),
+    ("BitLocker rejects other drives and unknown states before decryption", () =>
+    {
+        var system = BitLockerGate.WindowsDrive;
+        var other = system == "S:" ? "E:" : "S:";
+        var encrypted = new BitLockerVolumeStatus(system, false, "Fully encrypted", 100, "Protection on", "");
+        var gate = new BitLockerGateResult();
+        gate.Volumes.Add(encrypted);
+        BitLockerPreparationService.ValidateDecryptionTarget(gate);
+        foreach (var invalid in new[] { encrypted with { Drive = other }, encrypted with { ConversionStatus = "Unknown" },
+                                        encrypted with { IsLocked = true } })
+        {
+            gate.Volumes[0] = invalid;
+            try { BitLockerPreparationService.ValidateDecryptionTarget(gate); }
+            catch (InvalidOperationException) { continue; }
+            throw new Exception("Unsafe decryption target was accepted");
+        }
+    }),
     ("BitLocker preparation uses stable protected resume identifiers", () =>
     {
         Assert(BitLockerPreparationService.ResumeArgument == "--bitlocker-resume", "Resume argument changed");
@@ -337,7 +362,7 @@ static void TestRequestedMainWindowUi()
             var start = (System.Windows.Forms.Button)typeof(MainForm).GetField("_start", flags)!.GetValue(form)!;
             var exit = (System.Windows.Forms.Button)typeof(MainForm).GetField("_exit", flags)!.GetValue(form)!;
             var openLog = (System.Windows.Forms.Button)typeof(MainForm).GetField("_openLog", flags)!.GetValue(form)!;
-            Assert(form.Text.StartsWith("PSeeSetup 1.2.7"), "Product branding is wrong");
+            Assert(form.Text.StartsWith("PSeeSetup 1.2.8"), "Product branding is wrong");
             Assert(tabs.TabCount == 4 && tabs.TabPages[0].Text == "1  Applications"
                 && tabs.TabPages[1].Text == "2  Tweaks" && tabs.TabPages[2].Text == "3  Uninstall Apps"
                 && tabs.TabPages[3].Text == "4  Execute", "Four-tab workflow is wrong");

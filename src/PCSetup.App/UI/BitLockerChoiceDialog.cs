@@ -44,7 +44,7 @@ public sealed class BitLockerChoiceDialog : Form
         };
         var summary = new Label
         {
-            Text = "Windows reports encryption on the following internal drive(s):",
+            Text = "Windows drive encryption status:",
             AutoSize = true,
             Dock = DockStyle.Fill,
             Margin = new Padding(0, 0, 0, 8)
@@ -69,7 +69,7 @@ public sealed class BitLockerChoiceDialog : Form
         };
         var decryptExplanation = new Label
         {
-            Text = "Option 2 starts full decryption, displays progress, waits until every listed drive reaches 0%, then restarts Windows and reopens PSeeSetup automatically after sign-in. No applications, UAC changes, or tweaks run during this prerequisite.",
+            Text = "Option 2 starts full decryption, displays progress, waits until the Windows drive reaches 0%, then restarts Windows and reopens PSeeSetup automatically after sign-in. No applications, UAC changes, or tweaks run during this prerequisite.",
             AutoSize = true,
             Dock = DockStyle.Fill,
             Margin = new Padding(0, 0, 0, 14)
@@ -96,7 +96,7 @@ public sealed class BitLockerChoiceDialog : Form
         };
         var decrypt = new Button
         {
-            Text = "Decrypt drive(s) and continue",
+            Text = "Decrypt Windows drive and continue",
             AutoSize = false,
             Dock = DockStyle.Fill,
             MinimumSize = new Size(0, 38),

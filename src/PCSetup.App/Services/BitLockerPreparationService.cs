@@ -48,35 +48,43 @@ public sealed class BitLockerPreparationService
             File.Copy(source, StagedExecutable, true);
         RegisterTask(interactiveUser);
         File.WriteAllText(PendingMarkerPath,
-            $"BitLocker preparation requested {DateTimeOffset.Now:O}{Environment.NewLine}");
+            $"Windows drive preparation requested {DateTimeOffset.Now:O}{Environment.NewLine}");
         _log.Info($"Staged PCSetup and registered {PreparationTaskName} for {interactiveUser}.");
+    }
+
+    public static void ValidateDecryptionTarget(BitLockerGateResult current)
+    {
+        if (current.Volumes.Count != 1)
+            throw new InvalidOperationException("Expected only the Windows drive.");
+        var volume = current.Volumes[0];
+        if (!BitLockerGate.WindowsDrive.Equals(volume.Drive, StringComparison.OrdinalIgnoreCase) ||
+            volume.ConversionStatus is not ("Fully encrypted" or "Encrypting" or "Decrypting" or "Encryption paused" or "Decryption paused"))
+            throw new InvalidOperationException($"Cannot confirm an eligible Windows drive. {volume.Details}");
+        if (IsExplicitlyLocked(volume))
+            throw new InvalidOperationException($"{volume.Drive} is locked and cannot be decrypted until it is unlocked.");
     }
 
     public async Task StartOrContinueDecryptionAsync(BitLockerGateResult current,
         CancellationToken cancellationToken)
     {
-        foreach (var volume in current.Volumes.Where(x => !x.Safe))
+        if (current.IsSafe) return;
+        ValidateDecryptionTarget(current);
+        var volume = current.Volumes[0];
+        cancellationToken.ThrowIfCancellationRequested();
+        if (volume.ConversionStatus.Contains("Decrypting", StringComparison.OrdinalIgnoreCase))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (volume.Drive == "(none)")
-                throw new InvalidOperationException(volume.Details);
-            if (IsExplicitlyLocked(volume))
-                throw new InvalidOperationException($"{volume.Drive} is locked and cannot be decrypted until it is unlocked.");
-            if (volume.ConversionStatus.Contains("Decrypting", StringComparison.OrdinalIgnoreCase))
-            {
-                _log.Info($"{volume.Drive} is already decrypting.");
-                continue;
-            }
-
-            _log.Warn($"Starting full BitLocker decryption on {volume.Drive} at the user's request.");
-            var result = await _process.RunAsync(Path.Combine(Environment.SystemDirectory, "manage-bde.exe"),
-                ["-off", volume.Drive], TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
-            if (!result.Success)
-                throw new InvalidOperationException($"Windows could not start BitLocker decryption on {volume.Drive} (exit {result.ExitCode}). {result.StandardError}");
+            _log.Info($"{volume.Drive} is already decrypting.");
+            return;
         }
+
+        _log.Warn($"Starting full BitLocker decryption on {volume.Drive} at the user's request.");
+        var result = await _process.RunAsync(Path.Combine(Environment.SystemDirectory, "manage-bde.exe"),
+            ["-off", volume.Drive], TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
+        if (!result.Success)
+            throw new InvalidOperationException($"Windows could not start BitLocker decryption on {volume.Drive} (exit {result.ExitCode}). {result.StandardError}");
     }
 
-    public BitLockerGateResult Check() => _gate.CheckAllInternalFixedDrives();
+    public BitLockerGateResult Check() => _gate.CheckWindowsDrive();
 
     public static bool IsExplicitlyLocked(BitLockerVolumeStatus volume) => volume.IsLocked;
 
@@ -90,7 +98,7 @@ public sealed class BitLockerPreparationService
         if (!result.Success) throw new InvalidOperationException("Windows did not accept the restart request.");
     }
 
-    public void RemoveResumeTask()
+    public void RemoveResumeTask(bool requireCleanup = false)
     {
         try
         {
@@ -102,6 +110,8 @@ public sealed class BitLockerPreparationService
         }
         catch (Exception exception)
         {
+            if (requireCleanup && exception.HResult != unchecked((int)0x80070002))
+                throw new InvalidOperationException("Could not remove the previous BitLocker resume task.", exception);
             _log.Info($"BitLocker preparation task cleanup was not needed: {exception.Message}");
         }
 

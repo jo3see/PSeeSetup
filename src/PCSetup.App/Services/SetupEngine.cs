@@ -44,15 +44,15 @@ public sealed class SetupEngine
         {
             ValidateProfile();
             if (_state.Phase != SetupPhase.NotStarted &&
-                (_state.TargetArchitecture != ArchitecturePolicy.NativeArchitecture || _state.SetupVersion != "1.2.7"))
-                throw new InvalidOperationException("This saved run belongs to a different PSeeSetup version or architecture. Start a new 1.2.7 setup; profile files can still be imported.");
+                (_state.TargetArchitecture != ArchitecturePolicy.NativeArchitecture || _state.SetupVersion != "1.2.8"))
+                throw new InvalidOperationException("This saved run belongs to a different PSeeSetup version or architecture. Start a new 1.2.8 setup; profile files can still be imported.");
             if (!SystemContext.IsSupportedWindows(out var platformReason)) throw new InvalidOperationException(platformReason);
             if (!SystemContext.IsAdministrator()) throw new InvalidOperationException("Administrator rights are required.");
             var interactiveUser = SystemContext.InteractiveIdentity();
             if (!SystemContext.SameIdentity(SystemContext.CurrentIdentity(), interactiveUser))
                 throw new InvalidOperationException($"The administrator identity ({SystemContext.CurrentIdentity()}) must match the signed-in user ({interactiveUser}).");
 
-            var bitLocker = _bitLocker.CheckAllInternalFixedDrives();
+            var bitLocker = _bitLocker.CheckWindowsDrive();
             if (!bitLocker.IsSafe)
                 throw new InvalidOperationException("BITLOCKER HARD STOP: " + bitLocker.Summary);
 
@@ -68,7 +68,7 @@ public sealed class SetupEngine
             if (_state.Phase == SetupPhase.NotStarted)
             {
                 _state.TargetArchitecture = ArchitecturePolicy.NativeArchitecture;
-                _state.SetupVersion = "1.2.7";
+                _state.SetupVersion = "1.2.8";
                 _state.InteractiveUser = interactiveUser;
                 _state.UacWasInitiallyEnabled = _uac.IsEnabled();
                 _staging.Stage(_state);
@@ -199,7 +199,7 @@ public sealed class SetupEngine
 
                     case SetupPhase.Verify:
                         if (_uac.IsEnabled()) throw new InvalidOperationException("Final verification found UAC enabled; the permanent-disable requirement was not met.");
-                        var finalBitLocker = _bitLocker.CheckAllInternalFixedDrives();
+                        var finalBitLocker = _bitLocker.CheckWindowsDrive();
                         if (!finalBitLocker.IsSafe) throw new InvalidOperationException("BitLocker was enabled during the run. Setup stopped.");
                         await VerifyApplicationsAsync(progress, cancellationToken).ConfigureAwait(false);
                         if (_state.Profile.UninstallApplications.Count > 0)

@@ -160,7 +160,7 @@ public sealed class BitLockerGateResult
     public List<BitLockerVolumeStatus> Volumes { get; } = [];
     public bool IsSafe => Volumes.Count > 0 && Volumes.All(x => x.Safe);
     public string Summary => IsSafe
-        ? "BitLocker is fully decrypted and protection is off on every mounted internal drive."
+        ? "BitLocker is fully decrypted and protection is off on the Windows drive."
         : string.Join(Environment.NewLine, Volumes.Where(x => !x.Safe).Select(x => $"{x.Drive}: {x.Details}"));
 }
 

@@ -14,60 +14,48 @@ public sealed class BitLockerGate
         _process = process;
     }
 
-    public BitLockerGateResult CheckAllInternalFixedDrives()
+    public BitLockerGateResult CheckWindowsDrive()
     {
-        _log.Info("Checking BitLocker on every mounted internal fixed drive.");
-        var fixedDrives = DriveInfo.GetDrives()
-            .Where(x => x.DriveType == DriveType.Fixed && x.IsReady)
-            .Select(x => x.Name.TrimEnd('\\').ToUpperInvariant())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
+        var drive = WindowsDrive;
+        _log.Info($"Checking BitLocker only on the Windows drive ({drive}).");
         var result = new BitLockerGateResult();
-        if (fixedDrives.Length == 0)
-        {
-            result.Volumes.Add(new BitLockerVolumeStatus("(none)", false, "Unknown", -1, "Unknown",
-                "No mounted internal fixed drive could be examined."));
-            return result;
-        }
-
-        Dictionary<string, BitLockerVolumeStatus> wmiResults;
+        BitLockerVolumeStatus? status = null;
         try
         {
-            wmiResults = QueryWmi();
+            status = QueryWmi(drive);
         }
         catch (Exception exception)
         {
             _log.Warn($"The BitLocker WMI provider could not be queried: {exception.Message}");
-            wmiResults = new Dictionary<string, BitLockerVolumeStatus>(StringComparer.OrdinalIgnoreCase);
         }
-
-        foreach (var drive in fixedDrives)
-        {
-            if (wmiResults.TryGetValue(drive, out var status))
-                result.Volumes.Add(status);
-            else
-                result.Volumes.Add(QueryManageBde(drive));
-        }
-
-        foreach (var volume in result.Volumes)
-            _log.Write(volume.Safe ? "INFO" : "ERROR", $"BitLocker {volume.Drive}: {volume.Details}");
+        status ??= QueryManageBde(drive);
+        result.Volumes.Add(status);
+        _log.Write(status.Safe ? "INFO" : "ERROR", $"BitLocker {drive}: {status.Details}");
         return result;
     }
 
-    private static Dictionary<string, BitLockerVolumeStatus> QueryWmi()
+    public static string WindowsDrive => ResolveWindowsDrive(Environment.SystemDirectory);
+
+    public static string ResolveWindowsDrive(string directory)
     {
-        var statuses = new Dictionary<string, BitLockerVolumeStatus>(StringComparer.OrdinalIgnoreCase);
+        var root = Path.GetPathRoot(directory);
+        if (root is not { Length: 3 } || !char.IsAsciiLetter(root[0]) || root[1] != ':')
+            throw new InvalidOperationException("Cannot identify the Windows drive. Setup stopped.");
+        return root[..2].ToUpperInvariant();
+    }
+
+    private static BitLockerVolumeStatus? QueryWmi(string target)
+    {
         var locatorType = Type.GetTypeFromProgID("WbemScripting.SWbemLocator")
             ?? throw new InvalidOperationException("Windows WMI automation is unavailable.");
         dynamic locator = Activator.CreateInstance(locatorType)!;
         dynamic services = locator.ConnectServer(".", @"root\CIMV2\Security\MicrosoftVolumeEncryption");
-        IEnumerable volumes = services.ExecQuery("SELECT DriveLetter FROM Win32_EncryptableVolume");
+        IEnumerable volumes = services.ExecQuery($"SELECT DriveLetter FROM Win32_EncryptableVolume WHERE DriveLetter = '{target}'");
 
         foreach (dynamic volume in volumes)
         {
             string drive = Convert.ToString(volume.DriveLetter, CultureInfo.InvariantCulture) ?? "";
-            if (string.IsNullOrWhiteSpace(drive)) continue;
+            if (!target.Equals(drive, StringComparison.OrdinalIgnoreCase)) continue;
             drive = drive.ToUpperInvariant();
 
             dynamic conversionOutput = volume.ExecMethod_("GetConversionStatus");
@@ -91,10 +79,10 @@ public sealed class BitLockerGate
             };
             var protectionName = protection == 0 ? "Protection off" : protection == 1 ? "Protection on" : $"Unknown ({protection})";
             var lockName = lockStatus == 0 ? "Unlocked" : lockStatus == 1 ? "Locked" : $"Unknown ({lockStatus})";
-            statuses[drive] = new BitLockerVolumeStatus(drive, safe, conversionName, percentage, protectionName,
+            return new BitLockerVolumeStatus(drive, safe, conversionName, percentage, protectionName,
                 $"{conversionName}; {percentage}% encrypted; {protectionName}; {lockName}.", lockStatus == 1);
         }
-        return statuses;
+        return null;
     }
 
     private BitLockerVolumeStatus QueryManageBde(string drive)

@@ -51,10 +51,21 @@ internal static class Program
             using (var nullLog = new RunLogger())
             {
                 var runner = new ProcessRunner(nullLog);
-                gate = new BitLockerGate(nullLog, runner).CheckAllInternalFixedDrives();
+                gate = new BitLockerGate(nullLog, runner).CheckWindowsDrive();
+            }
+            // Older versions may have staged an all-drive task for a secondary disk.
+            if (BitLockerPreparationService.PreparationPending &&
+                !File.ReadAllText(BitLockerPreparationService.PendingMarkerPath)
+                    .StartsWith("Windows drive preparation requested ", StringComparison.Ordinal))
+            {
+                using var oldLog = new RunLogger(BitLockerPreparationService.LogPath);
+                new BitLockerPreparationService(oldLog).RemoveResumeTask(requireCleanup: true);
+                if (BitLockerPreparationService.PreparationPending)
+                    throw new InvalidOperationException("Could not clear the previous BitLocker preparation.");
             }
             if (!gate.IsSafe)
             {
+                BitLockerPreparationService.ValidateDecryptionTarget(gate);
                 if (!bitLockerResume && !BitLockerPreparationService.PreparationPending)
                 {
                     using var choice = new BitLockerChoiceDialog(gate);

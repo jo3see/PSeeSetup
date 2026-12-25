@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.8 prerelease
+
+- Limit BitLocker checks and decryption to the Windows drive. Reject unknown decryption targets and clear pending preparation from earlier versions. See RELEASE-1.2.8.md.
+
 ## 1.2.7 prerelease
 
 - Added optional Snapdragon Control Panel 2026.3.0.0 with hardware/Windows eligibility checks, native ARM64 .NET 9 Desktop Runtime dependency handling, verified Qualcomm MSIX deployment, retry/resume support and automated regression checks. See RELEASE-1.2.7.md.

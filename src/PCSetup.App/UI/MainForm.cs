@@ -59,7 +59,7 @@ public sealed class MainForm : Form
             using var log = new RunLogger();
             return await new UninstallService(new ProcessRunner(log), log).ScanAsync().ConfigureAwait(false);
         });
-        Text = $"PSeeSetup 1.2.7 — {ArchitecturePolicy.NativeArchitecture.ToUpperInvariant()}";
+        Text = $"PSeeSetup 1.2.8 — {ArchitecturePolicy.NativeArchitecture.ToUpperInvariant()}";
         MinimumSize = new Size(980, 680);
         Size = new Size(1180, 820);
         StartPosition = FormStartPosition.CenterScreen;

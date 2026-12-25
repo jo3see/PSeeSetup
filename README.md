@@ -2,13 +2,13 @@
 
 A Windows 11 setup utility for **x64 and ARM64**, including Qualcomm Snapdragon laptops. Install selected applications, apply Windows preferences, and remove unwanted apps through a four-tab interface.
 
-**Status: 1.2.7 prerelease.** This is a personal setup tool being opened for community testing, not a certification that every listed application's features work on every PC.
+**Status: 1.2.8 prerelease.** This is a personal setup tool being opened for community testing, not a certification that every listed application's features work on every PC.
 
-> **Read before running:** setup requires all mounted internal fixed drives to be fully decrypted. It permanently disables UAC, may temporarily enable it for per-user installations, applies the preferences you select, and can restart Windows automatically up to five times. These requirements still apply if you select only app removals. Run only if you want those changes. Back up important data first.
+> **Read before running:** setup requires only the Windows drive to be fully decrypted. Other drives are excluded from BitLocker checks and decryption. It permanently disables UAC, may temporarily enable it for per-user installations, applies the preferences you select, and can restart Windows automatically up to five times. These requirements still apply if you select only app removals. Run only if you want those changes. Back up important data first.
 
 ## Download and run
 
-Download **PSeeSetup-1.2.7.zip** from [Releases](https://github.com/jo3see/PSeeSetup/releases). Extract the entire folder, then launch the top-level **PSeeSetup.exe**. It selects the native x64 or ARM64 application. The download is self-contained; a preinstalled .NET runtime is not required.
+Download **PSeeSetup-1.2.8.zip** from [Releases](https://github.com/jo3see/PSeeSetup/releases). Extract the entire folder, then launch the top-level **PSeeSetup.exe**. It selects the native x64 or ARM64 application. The download is self-contained; a preinstalled .NET runtime is not required.
 
 The Windows executables are not code-signed. The encryption prerequisite has its own confirmation before any decryption begins. Setup requires the signed-in administrator identity and resumes after required restarts.
 
@@ -66,7 +66,7 @@ Requires Windows and the **.NET 10 SDK**. No SDK or downloaded vendor installer 
 .\build.ps1
 ```
 
-This publishes the x64 app, ARM64 app and automatic launcher into `outputs\PSeeSetup 1.2.7`. The script uses a local SDK if available, otherwise `dotnet.exe` on PATH.
+This publishes the x64 app, ARM64 app and automatic launcher into `outputs\PSeeSetup 1.2.8`. The script uses a local SDK if available, otherwise `dotnet.exe` on PATH.
 
 To run the automated checks on an ARM64 PC:
 
