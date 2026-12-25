@@ -4,6 +4,16 @@ namespace PCSetup.Services;
 
 public static class FinalReportService
 {
+    public static string ClassicMenuNote(SetupState state)
+    {
+        if (!state.Profile.Tweaks.Contains("classic_menu")) return "";
+        if (RunResults.Final(state).GetValueOrDefault("verify:classic_menu") != ResultKind.Succeeded)
+            return "The classic menu setting could not be verified. Check the log.";
+        return "Classic menu registry value verified. " + (state.RebootCount == 0
+            ? "Save your work, sign out and sign back in to refresh Explorer."
+            : "If Windows still shows the new menu, this build may ignore the setting. Shift + right-click opens the full menu.");
+    }
+
     public static string Write(SetupState state, BitLockerGateResult bitLocker, RunLogger log)
     {
         var reportPath = Path.Combine(Path.GetDirectoryName(state.StatePath)!, "Final Report.txt");
@@ -14,12 +24,15 @@ public static class FinalReportService
         builder.AppendLine($"Started: {state.CreatedUtc.LocalDateTime}");
         builder.AppendLine($"Finished: {DateTimeOffset.Now.LocalDateTime}");
         builder.AppendLine($"Reboots: {state.RebootCount}");
+        builder.AppendLine($"Computer name: {Environment.MachineName}");
         builder.AppendLine($"Interactive user: {state.InteractiveUser}");
         builder.AppendLine($"Windows architecture: {ArchitecturePolicy.OSArchitecture}; process: {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
         builder.AppendLine("APPLICATION COMPATIBILITY");
         foreach (var app in Catalog.Applications.Where(x => state.Profile.Applications.Contains(x.Key)))
             builder.AppendLine($"{app.Name}: selected installer={state.InstallerArchitectures.GetValueOrDefault(app.Key, "Not recorded")}; policy={ArchitecturePolicy.For(app).Label} — {ArchitecturePolicy.For(app).Reason}");
         builder.AppendLine($"BitLocker gate: {(bitLocker.IsSafe ? "PASSED" : "FAILED")}");
+        var menuNote = ClassicMenuNote(state);
+        if (menuNote.Length > 0) builder.AppendLine(menuNote);
         builder.AppendLine("SELECTED APP REMOVALS");
         foreach (var removal in UninstallCatalog.Applications.Where(x => state.Profile.UninstallApplications.Contains(x.Key)))
             builder.AppendLine($"{removal.Name}: result={state.UninstallVerification.GetValueOrDefault(removal.Key, ResultKind.NeedsVerification)}");

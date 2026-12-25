@@ -112,7 +112,7 @@ public static class Catalog
         Tweak("powershell_telemetry", "Disable PowerShell telemetry", "Privacy", true, "Uses the supported POWERSHELL_TELEMETRY_OPTOUT environment variable."),
 
         Tweak("folder_discovery", "Disable automatic folder-type discovery", "File Explorer", true, "Keeps Explorer from changing folder templates automatically."),
-        Tweak("classic_menu", "Use the classic context menu", "File Explorer", true, "Restores the full right-click menu.", true),
+        Tweak("classic_menu", "Use the classic context menu", "File Explorer", true, "Requests the full right-click menu. Windows may require a new sign-in or ignore this setting.", true),
         Tweak("remove_home", "Remove Home from Explorer", "File Explorer", true, "Hides Home from the navigation pane.", true),
         Tweak("remove_gallery", "Remove Gallery from Explorer", "File Explorer", true, "Hides Gallery using the correct namespace registration.", true),
         Tweak("hide_extensions", "Hide known file extensions", "File Explorer", true, "Keeps the original preference from the setup script.", true),
@@ -125,7 +125,8 @@ public static class Catalog
         Tweak("terminal_ps7", "Make PowerShell 7 the Windows Terminal default", "Windows behavior", true, "Makes new Windows Terminal tabs open PowerShell 7 while retaining legacy Windows PowerShell for compatibility."),
         Tweak("disable_web_search", "Disable web suggestions in Start", "Windows behavior", true, "Keeps Start search local."),
         Tweak("disable_start_recommendations", "Disable Start recommendations", "Windows behavior", true, "Reduces suggested content in Start."),
-        Tweak("disable_snap", "Disable Snap layouts and suggestions", "Windows behavior", true, "Turns off Snap windows, flyouts, and suggestions."),
+        Tweak("hide_snap_bar", "Hide top Snap bar", "Windows behavior", false, "Hides layouts when dragging a window to the top. Keeps edge snapping and Win+Z."),
+        Tweak("disable_snap", "Disable Snap windows", "Windows behavior", false, "Turns off Snap windows, including the top bar, flyouts and suggestions."),
         Tweak("disable_dynamic_lighting", "Disable Dynamic Lighting", "Windows behavior", true, "Turns off Windows RGB control."),
         Tweak("disable_sticky_hotkey", "Disable the Sticky Keys shortcut", "Windows behavior", true, "Prevents the five-Shift shortcut while retaining accessibility settings."),
         Tweak("hide_task_view", "Hide Task View", "Windows behavior", true, "Removes the Task View taskbar button.", true),

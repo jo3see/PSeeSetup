@@ -2,15 +2,27 @@
 
 A Windows 11 setup utility for **x64 and ARM64**, including Qualcomm Snapdragon laptops. Install selected applications, apply Windows preferences, and remove unwanted apps through a four-tab interface.
 
-**Status: 1.2.8 prerelease.** This is a personal setup tool being opened for community testing, not a certification that every listed application's features work on every PC.
+**Status: 1.2.9 prerelease.** This is a personal setup tool being opened for community testing, not a certification that every listed application's features work on every PC.
 
 > **Read before running:** setup requires only the Windows drive to be fully decrypted. Other drives are excluded from BitLocker checks and decryption. It permanently disables UAC, may temporarily enable it for per-user installations, applies the preferences you select, and can restart Windows automatically up to five times. These requirements still apply if you select only app removals. Run only if you want those changes. Back up important data first.
 
 ## Download and run
 
-Download **PSeeSetup-1.2.8.zip** from [Releases](https://github.com/jo3see/PSeeSetup/releases). Extract the entire folder, then launch the top-level **PSeeSetup.exe**. It selects the native x64 or ARM64 application. The download is self-contained; a preinstalled .NET runtime is not required.
+Download **PSeeSetup-1.2.9.zip** from [Releases](https://github.com/jo3see/PSeeSetup/releases). Extract the entire folder, then launch the top-level **PSeeSetup.exe**. It selects the native x64 or ARM64 application. The download is self-contained; a preinstalled .NET runtime is not required.
 
 The Windows executables are not code-signed. The encryption prerequisite has its own confirmation before any decryption begins. Setup requires the signed-in administrator identity and resumes after required restarts.
+
+## Classic context menu
+
+When selected, PSeeSetup applies the current user's classic menu setting after the restore point attempt and before the first setup restart. It checks the registry value immediately and again at completion. If setup did not restart Windows, sign out and back in. Some Windows builds may ignore this setting. Shift + right-click on a file opens the full menu.
+
+## Snap windows
+
+Both options start unchecked under **Tweaks → Windows behavior**. Select **Hide top Snap bar** alone to hide the layout picker when dragging a window to the top edge. **Disable Snap windows** also disables other snapping features and takes precedence if both are selected. Leaving both unchecked preserves existing settings, including changes from earlier runs. Sign out and back in if the bar still appears.
+
+## Optional computer name
+
+Enter a unique computer name on the Applications tab, or leave it blank to keep the current name. Use up to 15 ASCII letters, digits and internal hyphens, including at least one letter. The name applies to this run only. PSeeSetup requests the rename during preparation, uses the next scheduled restart or adds one before final verification, and checks the active name after sign-in. Any separate BitLocker preparation happens before this screen.
 
 ## Four tabs
 
@@ -66,7 +78,7 @@ Requires Windows and the **.NET 10 SDK**. No SDK or downloaded vendor installer 
 .\build.ps1
 ```
 
-This publishes the x64 app, ARM64 app and automatic launcher into `outputs\PSeeSetup 1.2.8`. The script uses a local SDK if available, otherwise `dotnet.exe` on PATH.
+This publishes the x64 app, ARM64 app and automatic launcher into `outputs\PSeeSetup 1.2.9`. The script uses a local SDK if available, otherwise `dotnet.exe` on PATH.
 
 To run the automated checks on an ARM64 PC:
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.9 prerelease
+
+- Added an optional computer name with verification after restart.
+- Made Snap changes opt-in and added a separate option to hide only the top Snap bar.
+- Applied the classic context menu setting earlier and added registry checks and sign-in guidance. See RELEASE-1.2.9.md.
+
 ## 1.2.8 prerelease
 
 - Limit BitLocker checks and decryption to the Windows drive. Reject unknown decryption targets and clear pending preparation from earlier versions. See RELEASE-1.2.8.md.

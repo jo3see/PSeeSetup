@@ -4,7 +4,38 @@ using PCSetup.UI;
 
 var tests = new List<(string Name, Action Test)>
 {
+    ("Computer name is optional and checked before use", () =>
+    {
+        Assert(ComputerNameService.Normalize("  ", "OLD") is null, "Blank must skip renaming");
+        Assert(ComputerNameService.Normalize(" old ", "OLD") is null, "Same name must skip renaming");
+        Assert(ComputerNameService.Normalize(" gigabyte-01 ", "OLD") == "GIGABYTE-01", "Name mismatch");
+        Assert(ComputerNameService.Normalize("A12345678901234", "OLD")?.Length == 15, "Valid name rejected");
+        foreach (var invalid in new[] { "A123456789012345", "123", "-abc", "abc-", "test.pc", "my pc", "a'b", "a_b" })
+        {
+            try { ComputerNameService.Normalize(invalid, "OLD"); }
+            catch (ArgumentException) { continue; }
+            throw new Exception($"Accepted invalid name {invalid}");
+        }
+    }),
     ("Application keys are unique", () => Unique(Catalog.Applications.Select(x => x.Key))),
+    ("Classic menu requires an explicit empty default string", () =>
+    {
+        Assert(RegistryTweakService.IsClassicMenuValue("", Microsoft.Win32.RegistryValueKind.String), "Empty REG_SZ rejected");
+        Assert(!RegistryTweakService.IsClassicMenuValue(null, Microsoft.Win32.RegistryValueKind.String), "Missing value accepted");
+        Assert(!RegistryTweakService.IsClassicMenuValue(" ", Microsoft.Win32.RegistryValueKind.String), "Whitespace accepted");
+        Assert(!RegistryTweakService.IsClassicMenuValue("", Microsoft.Win32.RegistryValueKind.ExpandString), "Wrong type accepted");
+    }),
+    ("Snap changes require explicit selection", () =>
+    {
+        var profile = SetupProfile.DefaultSelection();
+        foreach (var key in new[] { "hide_snap_bar", "disable_snap" })
+        {
+            Assert(!Catalog.Tweaks.Single(t => t.Key == key).DefaultSelection, $"{key} defaults on");
+            Assert(!profile.Tweaks.Contains(key), $"Fresh setup applies {key}");
+        }
+        profile.Tweaks.Add("hide_snap_bar");
+        Assert(!profile.Tweaks.Contains("disable_snap"), "Bar-only selection disables other Snap features");
+    }),
     ("Tweak keys are unique", () => Unique(Catalog.Tweaks.Select(x => x.Key))),
     ("Feature keys are unique", () => Unique(Catalog.Features.Select(x => x.Key))),
     ("WinGet IDs are exact and unique", () => Unique(Catalog.Applications.Where(x => x.Key != SnapdragonSupport.AppKey).Select(x => x.WingetId))),
@@ -362,7 +393,7 @@ static void TestRequestedMainWindowUi()
             var start = (System.Windows.Forms.Button)typeof(MainForm).GetField("_start", flags)!.GetValue(form)!;
             var exit = (System.Windows.Forms.Button)typeof(MainForm).GetField("_exit", flags)!.GetValue(form)!;
             var openLog = (System.Windows.Forms.Button)typeof(MainForm).GetField("_openLog", flags)!.GetValue(form)!;
-            Assert(form.Text.StartsWith("PSeeSetup 1.2.8"), "Product branding is wrong");
+            Assert(form.Text.StartsWith("PSeeSetup 1.2.9"), "Product branding is wrong");
             Assert(tabs.TabCount == 4 && tabs.TabPages[0].Text == "1  Applications"
                 && tabs.TabPages[1].Text == "2  Tweaks" && tabs.TabPages[2].Text == "3  Uninstall Apps"
                 && tabs.TabPages[3].Text == "4  Execute", "Four-tab workflow is wrong");

@@ -11,7 +11,7 @@ public static class SnapdragonTests
             var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
             try
             {
-                var state = new SetupState { StatePath = path, SetupVersion = "1.2.8", Phase = SetupPhase.InstallUserApplications,
+                var state = new SetupState { StatePath = path, SetupVersion = "1.2.9", Phase = SetupPhase.InstallUserApplications,
                     Profile = new SetupProfile { Applications = [SnapdragonSupport.AppKey] },
                     Steps = [new StepRecord { Key = "dependency:snapdragon:dotnet9", Result = ResultKind.RebootRequired }] };
                 StateStore.Save(state);

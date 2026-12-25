@@ -36,7 +36,8 @@ public sealed class RegistryTweakService
                 SetString(Registry.CurrentUser, @"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\Bags\AllFolders\Shell", "FolderType", "NotSpecified");
                 break;
             case "classic_menu":
-                SetString(Registry.CurrentUser, @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32", "", "");
+                SetString(Registry.CurrentUser, ClassicMenuPath, "", "");
+                VerifyClassicMenuValue();
                 break;
             case "remove_home": RemoveExplorerHome(); break;
             case "remove_gallery": RemoveExplorerGallery(); break;
@@ -68,6 +69,9 @@ public sealed class RegistryTweakService
                 break;
             case "disable_start_recommendations":
                 SetDword(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_ShowRecommendations", 0);
+                break;
+            case "hide_snap_bar":
+                if (!_state.Profile.Tweaks.Contains("disable_snap")) HideSnapBar();
                 break;
             case "disable_snap": DisableSnap(); break;
             case "disable_dynamic_lighting":
@@ -104,13 +108,29 @@ public sealed class RegistryTweakService
         SetDword(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", enterpriseMinimum ? 0 : 1);
     }
 
+    private const string ClassicMenuPath = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32";
+
+    public static bool IsClassicMenuValue(object? value, RegistryValueKind kind) =>
+        kind == RegistryValueKind.String && value is string { Length: 0 };
+
+    public static void VerifyClassicMenuValue()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(ClassicMenuPath);
+        var value = key?.GetValue("", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (value is null || !IsClassicMenuValue(value, key!.GetValueKind("")))
+            throw new InvalidOperationException("The classic menu setting is missing or is not an empty REG_SZ for the signed-in user.");
+    }
+
+    private void HideSnapBar() =>
+        SetDword(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "EnableSnapBar", 0);
+
     private void DisableSnap()
     {
         var advanced = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
         SetDword(Registry.CurrentUser, advanced, "EnableSnapAssistFlyout", 0);
         SetDword(Registry.CurrentUser, advanced, "SnapAssist", 0);
         SetDword(Registry.CurrentUser, advanced, "SnapFill", 0);
-        SetDword(Registry.CurrentUser, advanced, "EnableSnapBar", 0);
+        HideSnapBar();
         SetDword(Registry.CurrentUser, advanced, "EnableTaskGroups", 0);
         SetString(Registry.CurrentUser, @"Control Panel\Desktop", "WindowArrangementActive", "0");
     }

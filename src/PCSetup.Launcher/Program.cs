@@ -13,7 +13,7 @@ internal static class Program
             var executable = Path.Combine(AppContext.BaseDirectory,
                 LauncherTarget.FolderFor(RuntimeInformation.OSArchitecture), "PSeeSetup.exe");
             if (!File.Exists(executable))
-                throw new FileNotFoundException("Extract the entire PSeeSetup 1.2.8 folder before launching it.", executable);
+                throw new FileNotFoundException("Extract the entire PSeeSetup 1.2.9 folder before launching it.", executable);
             var start = new ProcessStartInfo(executable)
             {
                 UseShellExecute = true,
@@ -26,7 +26,7 @@ internal static class Program
         }
         catch (Exception exception)
         {
-            MessageBox.Show(exception.Message, "PSeeSetup 1.2.8", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(exception.Message, "PSeeSetup 1.2.9", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }

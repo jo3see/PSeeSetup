@@ -44,13 +44,22 @@ public sealed class SetupEngine
         {
             ValidateProfile();
             if (_state.Phase != SetupPhase.NotStarted &&
-                (_state.TargetArchitecture != ArchitecturePolicy.NativeArchitecture || _state.SetupVersion != "1.2.8"))
-                throw new InvalidOperationException("This saved run belongs to a different PSeeSetup version or architecture. Start a new 1.2.8 setup; profile files can still be imported.");
+                (_state.TargetArchitecture != ArchitecturePolicy.NativeArchitecture || _state.SetupVersion != "1.2.9"))
+                throw new InvalidOperationException("This saved run belongs to a different PSeeSetup version or architecture. Start a new 1.2.9 setup; profile files can still be imported.");
             if (!SystemContext.IsSupportedWindows(out var platformReason)) throw new InvalidOperationException(platformReason);
             if (!SystemContext.IsAdministrator()) throw new InvalidOperationException("Administrator rights are required.");
             var interactiveUser = SystemContext.InteractiveIdentity();
             if (!SystemContext.SameIdentity(SystemContext.CurrentIdentity(), interactiveUser))
                 throw new InvalidOperationException($"The administrator identity ({SystemContext.CurrentIdentity()}) must match the signed-in user ({interactiveUser}).");
+
+            var pendingName = ComputerNameService.Normalize(_state.RequestedComputerName, Environment.MachineName);
+            if (_state.RequestedComputerName is not null && _state.RebootCount > 0)
+            {
+                if (pendingName is not null)
+                    throw new InvalidOperationException($"Expected computer name {pendingName} after restart. Windows reports {Environment.MachineName}.");
+                // Local account names now use the new machine prefix.
+                _state.InteractiveUser = interactiveUser;
+            }
 
             var bitLocker = _bitLocker.CheckWindowsDrive();
             if (!bitLocker.IsSafe)
@@ -68,7 +77,7 @@ public sealed class SetupEngine
             if (_state.Phase == SetupPhase.NotStarted)
             {
                 _state.TargetArchitecture = ArchitecturePolicy.NativeArchitecture;
-                _state.SetupVersion = "1.2.8";
+                _state.SetupVersion = "1.2.9";
                 _state.InteractiveUser = interactiveUser;
                 _state.UacWasInitiallyEnabled = _uac.IsEnabled();
                 _staging.Stage(_state);
@@ -86,6 +95,21 @@ public sealed class SetupEngine
                         {
                             await _restorePoint.TryCreateAsync(_state.RunId, cancellationToken).ConfigureAwait(false);
                             _state.RestorePointAttempted = true;
+                        }
+                        if (pendingName is not null)
+                        {
+                            await ComputerNameService.QueueAsync(pendingName, _process, cancellationToken).ConfigureAwait(false);
+                            Report(progress, "Preparation", "Computer name", ResultKind.RebootRequired,
+                                $"Windows will apply {pendingName} at the next restart.");
+                        }
+                        // Let Explorer pick up the override at the first scheduled sign-in.
+                        if (_state.Profile.Tweaks.Contains("classic_menu"))
+                        {
+                            var menu = Catalog.TweakByKey("classic_menu");
+                            var earlyTweaks = new RegistryTweakService(_state, _process, _log);
+                            await ExecuteOptionalAsync("tweak:classic_menu", menu.Name,
+                                async () => { await earlyTweaks.ApplyAsync(menu, cancellationToken); return ResultKind.Succeeded; },
+                                "Windows tweaks", progress).ConfigureAwait(false);
                         }
                         _state.Phase = SetupPhase.EnsureUacForUserWork;
                         StateStore.Save(_state);
@@ -156,7 +180,7 @@ public sealed class SetupEngine
 
                     case SetupPhase.ApplyTweaks:
                         var tweaks = new RegistryTweakService(_state, _process, _log);
-                        foreach (var tweak in SelectedTweaks())
+                        foreach (var tweak in SelectedTweaks().Where(t => t.Key != "classic_menu"))
                             await ExecuteOptionalAsync("tweak:" + tweak.Key, tweak.Name,
                                 async () => { await tweaks.ApplyAsync(tweak, cancellationToken); return ResultKind.Succeeded; },
                                 "Windows tweaks", progress).ConfigureAwait(false);
@@ -198,6 +222,8 @@ public sealed class SetupEngine
                         break;
 
                     case SetupPhase.Verify:
+                        if (pendingName is not null)
+                            return await ScheduleRebootAsync(progress, "Applying the new computer name", cancellationToken).ConfigureAwait(false);
                         if (_uac.IsEnabled()) throw new InvalidOperationException("Final verification found UAC enabled; the permanent-disable requirement was not met.");
                         var finalBitLocker = _bitLocker.CheckWindowsDrive();
                         if (!finalBitLocker.IsSafe) throw new InvalidOperationException("BitLocker was enabled during the run. Setup stopped.");
@@ -212,6 +238,14 @@ public sealed class SetupEngine
                                 _state.UninstallVerification[removal.Key] = removalResult;
                                 Report(progress, "Removal verification", removal.Name, removalResult, removalStatus.Description);
                             }
+                        }
+                        if (_state.Profile.Tweaks.Contains("classic_menu"))
+                        {
+                            await ExecuteOptionalAsync("verify:classic_menu", "Classic menu registry value", () =>
+                            {
+                                RegistryTweakService.VerifyClassicMenuValue();
+                                return Task.FromResult(ResultKind.Succeeded);
+                            }, "Verification", progress, retry: false).ConfigureAwait(false);
                         }
                         FinalReportService.Write(_state, finalBitLocker, _log);
                         if (_state.Profile.Applications.Contains("equalizerapo")) _apps.OpenEqualizerConfiguratorIfPresent();

@@ -31,13 +31,20 @@ public sealed class ResumeTaskService
         definition.Settings.MultipleInstances = 2; // Ignore a second launch.
         definition.Settings.ExecutionTimeLimit = "PT12H";
 
+        // A local account's SID survives a machine rename.
+        var taskUser = state.InteractiveUser;
+        if (state.RequestedComputerName is not null)
+        {
+            using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+            taskUser = identity.User?.Value ?? throw new InvalidOperationException("Cannot resolve the resume account SID.");
+        }
         dynamic principal = definition.Principal;
-        principal.UserId = state.InteractiveUser;
+        principal.UserId = taskUser;
         principal.LogonType = TaskLogonInteractiveToken;
         principal.RunLevel = TaskRunLevelHighest;
 
         dynamic trigger = definition.Triggers.Create(TaskTriggerLogon);
-        trigger.UserId = state.InteractiveUser;
+        trigger.UserId = taskUser;
         trigger.Enabled = true;
 
         dynamic action = definition.Actions.Create(TaskActionExecute);
@@ -45,7 +52,7 @@ public sealed class ResumeTaskService
         action.Arguments = $"--resume \"{state.StatePath}\"";
         action.WorkingDirectory = Path.GetDirectoryName(state.StagedExecutable);
 
-        root.RegisterTaskDefinition(TaskName(state.RunId), definition, TaskCreateOrUpdate, state.InteractiveUser, null,
+        root.RegisterTaskDefinition(TaskName(state.RunId), definition, TaskCreateOrUpdate, taskUser, null,
             TaskLogonInteractiveToken, null);
         _log.Info($"Registered reboot-resume task {TaskName(state.RunId)} for {state.InteractiveUser}.");
     }

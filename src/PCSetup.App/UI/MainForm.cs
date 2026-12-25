@@ -11,6 +11,7 @@ public sealed class MainForm : Form
 
     private readonly SetupState? _resumeState;
     private SetupProfile _profile;
+    private readonly TextBox _computerName = new() { Width = 200, PlaceholderText = Environment.MachineName };
     private readonly BitLockerGateResult _startupGate;
     private readonly TabControl _tabs = new()
     {
@@ -59,7 +60,7 @@ public sealed class MainForm : Form
             using var log = new RunLogger();
             return await new UninstallService(new ProcessRunner(log), log).ScanAsync().ConfigureAwait(false);
         });
-        Text = $"PSeeSetup 1.2.8 — {ArchitecturePolicy.NativeArchitecture.ToUpperInvariant()}";
+        Text = $"PSeeSetup 1.2.9 — {ArchitecturePolicy.NativeArchitecture.ToUpperInvariant()}";
         MinimumSize = new Size(980, 680);
         Size = new Size(1180, 820);
         StartPosition = FormStartPosition.CenterScreen;
@@ -146,6 +147,11 @@ public sealed class MainForm : Form
         toolbar.Controls.Add(none);
         page.Controls.Add(_appsGrid);
         page.Controls.Add(toolbar);
+        var naming = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8, 4, 8, 0) };
+        naming.Controls.Add(new Label { Text = "Computer name (optional)", AutoSize = true, Anchor = AnchorStyles.Left });
+        naming.Controls.Add(_computerName);
+        naming.Controls.Add(new Label { Text = $"Leave blank to keep {Environment.MachineName}.", AutoSize = true, Anchor = AnchorStyles.Left });
+        page.Controls.Add(naming);
         page.Controls.Add(BuildNextFooter(1));
     }
 
@@ -308,19 +314,33 @@ public sealed class MainForm : Form
     private async Task StartRunAsync(bool automaticResume)
     {
         if (_runCancellation is not null) return;
+        string? requestedName;
+        try
+        {
+            requestedName = ComputerNameService.Normalize(_resumeState is null ? _computerName.Text : _resumeState.RequestedComputerName,
+                Environment.MachineName);
+        }
+        catch (ArgumentException error)
+        {
+            MessageBox.Show(this, error.Message, "Invalid computer name", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _tabs.SelectedIndex = 0;
+            _computerName.Focus();
+            return;
+        }
         if (!automaticResume)
         {
             var answer = MessageBox.Show(this,
                 (_profile.ApplicationsOnly
                     ? "This applications-only retry will install the selected apps. No tweaks, Windows features or hosts changes will run. Encryption must remain disabled; UAC will finish disabled. Required restarts resume automatically (maximum five)."
                     : "This live run will install software, apply selected app removals and Windows settings, permanently disable UAC, and restart the PC as needed (maximum five). It resumes automatically after sign-in.") +
+                    (requestedName is null ? "" : $"\n\nRename {Environment.MachineName} to {requestedName} at the next restart.") +
                     (_profile.UninstallApplications.Count == 0 ? "" : "\n\nApps selected for removal:\n" + string.Join("\n", _profile.UninstallApplications.Take(8).Select(x => UninstallCatalog.ByKey(x).Name)) +
                         (_profile.UninstallApplications.Count > 8 ? $"\n…and {_profile.UninstallApplications.Count - 8} more selected on Uninstall Apps." : "")) + "\n\nBegin the live setup?",
                 "Confirm live setup", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
             if (answer != DialogResult.Yes) return;
         }
 
-        var state = _resumeState ?? new SetupState { Profile = _profile, InteractiveUser = SystemContext.InteractiveIdentity() };
+        var state = _resumeState ?? new SetupState { RequestedComputerName = requestedName, Profile = _profile, InteractiveUser = SystemContext.InteractiveIdentity() };
         var logFile = StagingService.LogPath(state.RunId);
         using var logger = new RunLogger(logFile);
         SetLogFile(logFile);
@@ -356,6 +376,8 @@ public sealed class MainForm : Form
         {
             var engine = new SetupEngine(state, logger);
             var outcome = await Task.Run(() => engine.RunAsync(progress, _runCancellation.Token));
+            var menuNote = FinalReportService.ClassicMenuNote(state);
+            var menuSuffix = menuNote.Length == 0 ? "" : "\n\n" + menuNote;
             switch (outcome)
             {
                 case EngineOutcome.RebootScheduled:
@@ -364,12 +386,12 @@ public sealed class MainForm : Form
                     break;
                 case EngineOutcome.CompleteWithIssues:
                     SetRunCompleted();
-                    MessageBox.Show(this, "Setup finished with failed applications or items needing verification. Review Final Report.txt. Use Retry failed apps to create a new applications-only run.",
+                    MessageBox.Show(this, "Setup finished with failed applications or items needing verification. Review Final Report.txt. Use Retry failed apps to create a new applications-only run." + menuSuffix,
                         "Setup completed with issues", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     break;
                 case EngineOutcome.Complete:
                     SetRunCompleted();
-                    MessageBox.Show(this, "Setup is complete. The final report and full log are saved with the run state.",
+                    MessageBox.Show(this, "Setup is complete. The final report and full log are saved with the run state." + menuSuffix,
                         "Setup complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     break;
                 case EngineOutcome.Failed:
@@ -394,6 +416,7 @@ public sealed class MainForm : Form
 
     private void SetRunning(bool running)
     {
+        _computerName.Enabled = !running && _resumeState is null && !_profile.ApplicationsOnly;
         _retry.Enabled = !running;
         _start.Enabled = !running && !_runCompleted;
         _exit.Enabled = true;
@@ -557,6 +580,8 @@ public sealed class MainForm : Form
 
     private void ApplyProfileToControls()
     {
+        _computerName.Text = _resumeState?.RequestedComputerName ?? "";
+        _computerName.Enabled = _resumeState is null && !_profile.ApplicationsOnly;
         var wasUpdatingSelections = _updatingSelections;
         _updatingSelections = true;
         try

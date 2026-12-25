@@ -126,6 +126,7 @@ public sealed class SetupState
     public SetupProfile Profile { get; set; } = SetupProfile.DefaultSelection();
     public SetupPhase Phase { get; set; } = SetupPhase.NotStarted;
     public SetupPhase? ResumePhase { get; set; }
+    public string? RequestedComputerName { get; set; }
     public int RebootCount { get; set; }
     public int MaximumReboots { get; set; } = 5;
     public bool UacWasInitiallyEnabled { get; set; }
